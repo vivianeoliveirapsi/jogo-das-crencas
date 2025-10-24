@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Jogo das Crenças - Colunas</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #2d2f3b;
+      color: white;
+      padding: 20px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      background: #3e3f4c;
+      padding: 15px;
+      border-radius: 10px;
+    }
+
+    header input {
+      padding: 6px;
+      border-radius: 6px;
+      border: none;
+      margin-left: 10px;
+    }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    .block {
+      background: #3e3f4c;
+      border-radius: 16px;
+      padding: 15px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    .block h3 {
+      margin-bottom: 12px;
+      font-size: 16px;
+      text-transform: uppercase;
+    }
+
+    .card {
+      margin: 6px 0;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .card:hover { transform: scale(1.03); }
+
+    /* Cores padrões */
+    .conceito { background-color: #8e44ad; }
+    .desamor { background-color: #e74c3c; }
+    .desamparo { background-color: #3498db; }
+    .desvalor { background-color: #f39c12; }
+    .perguntas { background-color: #2ecc71; }
+
+    /* Quando selecionado */
+    .selected { background-color: #c0392b !important; }
+
+    footer {
+      margin-top: 30px;
+      font-size: 13px;
+      color: #bbb;
+      text-align: center;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 6px;
+      background: #4a90e2;
+      color: white;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      Paciente: <input type="text" id="patientName" placeholder="Digite o nome">
+    </div>
+    <div>
+      Data: <input type="date" id="dateField">
+    </div>
+  </header>
+
+  <h1>Jogo das Crenças - Seleção de Cartas</h1>
+  <p>Clique nos cards para selecioná-los. Eles ficarão vermelhos e você poderá exportar o texto das frases escolhidas.</p>
+
+  <div class="pipeline" id="board"></div>
+
+  <div style="text-align:center;">
+    <button onclick="downloadTxt()">⬇️ Baixar TXT</button>
+    <button onclick="printSelected()">🖨️ Imprimir</button>
+  </div>
+
+  <footer>
+    © 2025 Viviane Oliveira | CRP 11/22526. Todos os direitos reservados.
+  </footer>
+
+<script>
+  const categories = {
+    "Conceito": {
+      class: "conceito",
+      phrases: [
+        "Crenças centrais são ideias profundas sobre nós mesmos, o mundo e os outros.",
+        "Essas crenças influenciam pensamentos, emoções e comportamentos.",
+        "Podemos identificar e reestruturar crenças para promover saúde mental."
+      ]
+    },
+    "Desamor": {
+      class: "desamor",
+      phrases: [
+        "Ninguém pode me amar de verdade.",
+        "Se me conhecerem de verdade, vão me rejeitar.",
+        "Eu sempre acabo sozinho(a).",
+        "Amor não é para mim.",
+        "Eu não mereço ser amado(a).",
+        "Relacionamentos sempre terminam em dor.",
+        "Não sou uma pessoa amável.",
+        "As pessoas só me procuram por interesse.",
+        "Se eu mostrar quem sou, vou ser abandonado(a).",
+        "Nunca encontrarei alguém que me aceite."
+      ]
+    },
+    "Desamparo": {
+      class: "desamparo",
+      phrases: [
+        "Sou incapaz de lidar com os desafios da vida.",
+        "Não consigo mudar minha situação.",
+        "Se as coisas derem errado, não vou aguentar.",
+        "Preciso sempre de alguém para me salvar.",
+        "Sem ajuda, eu não sobrevivo.",
+        "Não tenho recursos para enfrentar problemas.",
+        "Se eu tentar, vou falhar.",
+        "Não adianta me esforçar, nada muda.",
+        "Estou destinado(a) a fracassar.",
+        "Não posso confiar em mim mesmo(a)."
+      ]
+    },
+    "Desvalor": {
+      class: "desvalor",
+      phrases: [
+        "Não tenho nada de bom a oferecer.",
+        "Sou um peso para os outros.",
+        "Não sou capaz de realizar nada importante.",
+        "Eu sou fracassado(a).",
+        "Meu valor depende da aprovação dos outros.",
+        "Sou menos competente que os demais.",
+        "Não mereço reconhecimento.",
+        "Nunca faço nada direito.",
+        "Eu não tenho importância.",
+        "Sou inadequado(a) em tudo que faço."
+      ]
+    },
+    "Perguntas": {
+      class: "perguntas",
+      phrases: [
+        "Qual evidência tenho de que essa crença é verdadeira?",
+        "O que eu diria a um amigo que pensasse assim?",
+        "Já houve situações em que essa crença não se confirmou?",
+        "Que pontos fortes eu tenho que podem me ajudar?",
+        "Que explicação alternativa posso dar para essa situação?",
+        "Como eu me sentiria se não acreditasse nessa ideia?",
+        "Qual seria uma forma mais equilibrada de pensar sobre isso?"
+      ]
+    }
+  };
+
+  const board = document.getElementById('board');
+  let selectedCards = {};
+
+  function renderBoard() {
+    board.innerHTML = "";
+    Object.entries(categories).forEach(([name, data]) => {
+      const block = document.createElement("div");
+      block.className = "block";
+      block.innerHTML = `<h3>${name}</h3>`;
+      data.phrases.forEach(text => {
+        const card = document.createElement("div");
+        card.className = `card ${data.class}`;
+        card.textContent = text;
+        card.onclick = () => toggleCard(card, name, text);
+        block.appendChild(card);
+      });
+      board.appendChild(block);
+    });
+  }
+
+  function toggleCard(card, category, text) {
+    card.classList.toggle("selected");
+
+    if (!selectedCards[category]) {
+      selectedCards[category] = [];
+    }
+
+    if (card.classList.contains("selected")) {
+      selectedCards[category].push(text);
+    } else {
+      selectedCards[category] = selectedCards[category].filter(t => t !== text);
+      if (selectedCards[category].length === 0) {
+        delete selectedCards[category];
+      }
+    }
+  }
+
+  function downloadTxt() {
+    if (Object.keys(selectedCards).length === 0) {
+      alert("Nenhum card selecionado!");
+      return;
+    }
+
+    const patient = document.getElementById("patientName").value.trim() || "Paciente";
+    const date = document.getElementById("dateField").value || new Date().toISOString().split("T")[0];
+    let content = `Paciente: ${patient}\nData: ${date}\n\n`;
+
+    Object.entries(selectedCards).forEach(([cat, texts]) => {
+      content += `--- ${cat} ---\n`;
+      texts.forEach(t => content += `- ${t}\n`);
+      content += "\n";
+    });
+
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${patient}_${date}.txt`;
+    a.click();
+  }
+
+  function printSelected() {
+    if (Object.keys(selectedCards).length === 0) {
+      alert("Nenhum card selecionado!");
+      return;
+    }
+
+    let content = "";
+    Object.entries(selectedCards).forEach(([cat, texts]) => {
+      content += `--- ${cat} ---\n`;
+      texts.forEach(t => content += `- ${t}\n`);
+      content += "\n";
+    });
+
+    const printWindow = window.open("", "_blank");
+    printWindow.document.write("<pre>" + content + "</pre>");
+    printWindow.document.close();
+    printWindow.print();
+  }
+
+  // Inicializar
+  renderBoard();
+</script>
+</body>
+</html>
